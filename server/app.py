@@ -12,6 +12,7 @@ API:
   POST /api/sessions/<id>/videos?device=..  (raw video bytes in body)
   POST /api/sessions/<id>/poses             (JSON {device, heading?, x?, y?, z?})
   GET  /api/sessions/<id>/poses[?since=..]  (pose pings, for live polling)
+  GET  /api/sessions/<id>/guide             (next-best-view hint, needs cover.json)
   GET  /data/<id>/<file>                    -> uploaded file
   GET  /capture/  GET /viewer/              -> phone + laptop pages
 """
@@ -115,6 +116,25 @@ class Handler(BaseHTTPRequestHandler):
                             if rec.get("t", 0) > since:
                                 poses.append(rec)
                 self.send_json({"poses": poses})
+            elif len(parts) == 4 and parts[3] == "guide" and safe_name(parts[2]):
+                sid = safe_name(parts[2])
+                cpath = os.path.join(DATA, sid, "cover.json")
+                if not os.path.isfile(cpath):
+                    self.send_json({"error": "no cover.json; run poses_to_json.py first"},
+                                   status=404)
+                    return
+                pdir = os.path.join(ROOT, "pipeline")
+                if pdir not in sys.path:
+                    sys.path.insert(0, pdir)
+                import guide as guidemod
+                with open(cpath) as f:
+                    cover = json.load(f)
+                out = guidemod.suggest(cover.get("cameras", []))
+                if out is None:
+                    self.send_json({"error": "need at least 2 distinct viewpoints"},
+                                   status=422)
+                else:
+                    self.send_json(out)
             else:
                 self.send_error(404)
         else:

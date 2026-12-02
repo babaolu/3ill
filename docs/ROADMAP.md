@@ -31,8 +31,12 @@ pilot proving per-frame dynamic reconstruction (the 3D-video path).
   best-effort compass + `/cover/` live layer (2s poll, per-device
   counts/headings, cover.json-update notice). Pings labeled unregistered
   activity — no invented geometry. Suite 6/6 incl. `tests/test_poses.py`.
-- Placement guidance v1: from live poses, compute uncovered directions and
-  show "move here" hints (next-best-view over frustum coverage).
+- [x] Placement guidance v1: `pipeline/guide.py` (walk-gap + 3D-gap NBV,
+  verdict bands) + `GET .../guide` + `/cover/` guide layer (arrow + "move
+  here" hint naming the two bounding views). Hero session: "sparse, walk,
+  gap 50.8°" — a real hole found. v1 follows registered poses, not live
+  pings (pings carry no positions yet); relative-to-3D-view guidance, not
+  compass bearings. Suite 12/12 incl. `tests/test_guide.py`.
 - Docs + tests: user guide, `tests/` for frames/poses paths, README trim.
 - Success: guided capture demonstrably covers more than unguided (same phones).
 

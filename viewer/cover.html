@@ -11,6 +11,7 @@
   #status { margin-top: .5em; color: #333; }
   #status.loading { color: #666; font-style: italic; }
   #liveinfo { margin-top: .3em; color: #060; }
+  #guideinfo { margin-top: .3em; color: #044; }
   #status.error { color: #b00; font-weight: bold; }
   .note { background: #fff8e1; padding: .5em; margin-top: .8em; }
 </style>
@@ -22,8 +23,10 @@
   <label><input type="checkbox" id="t-sparse" checked> sparse</label>
   <label><input type="checkbox" id="t-dense" checked> dense</label>
   <label><input type="checkbox" id="live"> live</label>
+  <label><input type="checkbox" id="t-guide"> guide</label>
 </p>
 <div id="liveinfo"></div>
+<div id="guideinfo"></div>
 <div id="view"></div>
 <div id="status">pick a session</div>
 <p class="note"><b>What this is:</b> every registered phone photo drawn as a
@@ -61,6 +64,7 @@ if (!$('session').options.length && !$('status').className)
 // Pings are unregistered activity, NOT reconstruction — no invented geometry.
 // Every 10s also re-check cover.json and flag when poses have grown.
 let liveTimer = null, liveSince = 0, livePolls = 0;
+let guideArrow = null;
 let loadedSid = '', loadedCams = 0;
 const liveCounts = {};
 $('live').onchange = () => {
@@ -112,6 +116,9 @@ $('load').addEventListener('click', async () => {
   loading = true;
   $('load').disabled = true;
   status('loading ' + sid + ' …', 'loading');
+  $('t-guide').checked = false;
+  $('guideinfo').textContent = '';
+  guideArrow = null;
   try {
   let THREE, OrbitControls;
   try {
@@ -248,6 +255,24 @@ $('load').addEventListener('click', async () => {
   $('t-frustums').onchange = syncLayers;
   $('t-sparse').onchange = syncLayers;
   $('t-dense').onchange = syncLayers;
+  $('t-guide').onchange = async () => {
+    if (guideArrow) { scene.remove(guideArrow); guideArrow = null; }
+    if (!$('t-guide').checked) { $('guideinfo').textContent = ''; return; }
+    $('guideinfo').textContent = 'computing guidance…';
+    try {
+      const rg = await fetch('/api/sessions/' + encodeURIComponent(sid) + '/guide');
+      const g = await rg.json();
+      if (!rg.ok) throw new Error(g.error || ('HTTP ' + rg.status));
+      guideArrow = new THREE.ArrowHelper(new THREE.Vector3(...g.dir), ctr.clone(),
+        spread * 1.2, g.kind === 'walk' ? 0x00ff88 : 0x33ccff,
+        spread * 0.25, spread * 0.12);
+      scene.add(guideArrow);
+      const what = g.kind === 'walk' ? 'walk toward the green arrow'
+                                     : 'take an overhead/side view toward the blue arrow';
+      $('guideinfo').textContent = g.verdict + ' (gap ' + g.gap_deg + '°): ' + what +
+        ' — between ' + g.nearest.join(' and ') + '.';
+    } catch (e) { $('guideinfo').textContent = 'guidance unavailable (' + e + ')'; }
+  };
   } finally {
     loading = false;
     $('load').disabled = false;
