@@ -15,6 +15,9 @@
 <p>
   <select id="session"></select>
   <button id="load">Load</button>
+  <label><input type="checkbox" id="t-frustums" checked> frustums</label>
+  <label><input type="checkbox" id="t-sparse" checked> sparse</label>
+  <label><input type="checkbox" id="t-dense" checked> dense</label>
 </p>
 <div id="view"></div>
 <div id="status">pick a session</div>
@@ -108,10 +111,13 @@ $('load').addEventListener('click', async () => {
     const g = new THREE.BufferGeometry().setFromPoints(pts);
     return new THREE.LineSegments(g, new THREE.LineBasicMaterial({color}));
   }
-  if (frustumPts.length) scene.add(lines(frustumPts, 0xff5555));
-  if (tickPts.length) scene.add(lines(tickPts, 0x55ff55));
+  const frustumGroup = new THREE.Group();
+  if (frustumPts.length) frustumGroup.add(lines(frustumPts, 0xff5555));
+  if (tickPts.length) frustumGroup.add(lines(tickPts, 0x55ff55));
+  scene.add(frustumGroup);
 
   // Sparse points.
+  let sparsePts = null, densePts = null;
   const pts = cover.points || [];
   if (pts.length) {
     const pos = new Float32Array(pts.length * 3);
@@ -123,8 +129,9 @@ $('load').addEventListener('click', async () => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    scene.add(new THREE.Points(g, new THREE.PointsMaterial(
-      {size: spread * 0.004, vertexColors: true})));
+    sparsePts = new THREE.Points(g, new THREE.PointsMaterial(
+      {size: spread * 0.004, vertexColors: true}));
+    scene.add(sparsePts);
   }
   // Dense cloud (dense.json) when the CPU dense step has run.
   let nDense = 0;
@@ -143,8 +150,9 @@ $('load').addEventListener('click', async () => {
         const g2 = new THREE.BufferGeometry();
         g2.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         g2.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        scene.add(new THREE.Points(g2, new THREE.PointsMaterial(
-          {size: spread * 0.002, vertexColors: true})));
+        densePts = new THREE.Points(g2, new THREE.PointsMaterial(
+          {size: spread * 0.002, vertexColors: true}));
+        scene.add(densePts);
       }
     }
   } catch (e) { /* dense layer optional */ }
@@ -155,6 +163,15 @@ $('load').addEventListener('click', async () => {
   })();
   status(cams.length + ' cameras, ' + pts.length + ' sparse + ' + nDense +
     ' dense points. drag to orbit, scroll to zoom.');
+  const syncLayers = () => {
+    frustumGroup.visible = $('t-frustums').checked;
+    if (sparsePts) sparsePts.visible = $('t-sparse').checked;
+    if (densePts) densePts.visible = $('t-dense').checked;
+  };
+  syncLayers();
+  $('t-frustums').onchange = syncLayers;
+  $('t-sparse').onchange = syncLayers;
+  $('t-dense').onchange = syncLayers;
 });
 </script>
 </html>

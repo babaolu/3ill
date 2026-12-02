@@ -62,7 +62,8 @@ class ReconstructPathsTest(unittest.TestCase):
                          ["a.jpg", "b.JPG"])
 
     def test_relative_session_passes_absolute_paths(self):
-        sys.argv = ["reconstruct.py", "--session", "session"]
+        sys.argv = ["reconstruct.py", "--session", "session",
+                    "--images-from", "session", "--work", "session/work2"]
         reconstruct.main()
         with open(self.log) as f:
             calls = [ln.rstrip("\n").split("|", 1) for ln in f]

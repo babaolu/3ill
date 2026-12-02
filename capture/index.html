@@ -19,6 +19,8 @@
 </label>
 <p><input id="file" type="file" accept="image/*" capture="environment"></p>
 <p><button id="snap">Upload photo</button></p>
+<p><input id="vfile" type="file" accept="video/*"></p>
+<p><button id="vup">Upload video</button></p>
 <img id="preview" alt="">
 <div id="log">ready</div>
 <script>
@@ -49,6 +51,21 @@ $('snap').addEventListener('click', async () => {
     const j = await r.json();
     log(r.ok ? 'saved ' + j.file + ' (' + j.bytes + ' bytes)' : 'error: ' + JSON.stringify(j));
     $('file').value = '';
+  } catch (e) { log('error: ' + e); }
+});
+$('vup').addEventListener('click', async () => {
+  const f = $('vfile').files[0];
+  if (!f) { log('pick a video first'); return; }
+  try {
+    const sid = await ensureSession();
+    const device = $('device').value.trim() || 'phone';
+    log('uploading video to ' + sid + ' ... (' + Math.round(f.size / 1048576) + ' MB)');
+    const r = await fetch('/api/sessions/' + encodeURIComponent(sid) +
+      '/videos?device=' + encodeURIComponent(device),
+      {method: 'POST', headers: {'Content-Type': f.type || 'video/mp4'}, body: f});
+    const j = await r.json();
+    log(r.ok ? 'saved ' + j.file + ' (' + j.bytes + ' bytes)' : 'error: ' + JSON.stringify(j));
+    $('vfile').value = '';
   } catch (e) { log('error: ' + e); }
 });
 </script>

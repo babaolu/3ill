@@ -51,12 +51,12 @@ def main():
 
     sdir = os.path.abspath(args.session)  # colmap runs with cwd=work/
     src = os.path.abspath(args.images_from) if args.images_from else sdir
+    work = os.path.abspath(args.work) if args.work else os.path.join(sdir, "work")
     photos = session_photos(src)
     print("session: %s  photos: %d" % (sdir, len(photos)))
     if len(photos) < 2:
         raise SystemExit("need at least 2 photos; capture more via /capture/ first")
 
-    work = args.work or os.path.join(sdir, "work")
     img_dir = os.path.join(work, "images")
     db_path = os.path.join(work, "db.db")
     sparse_dir = os.path.join(work, "sparse")

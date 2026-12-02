@@ -13,17 +13,22 @@ physical scene. A central aggregator fuses them into a navigable 3D world you
 fly a virtual camera through, like a video game whose level is built live from
 everyone's phones. The system maps coverage from all poses, exposes blind
 spots, and guides phones to positions where the fewest cameras cover the most
-scene. Meta's SAM 3.1 segments every capture first, stripping background and
-occluders before fusion.
+scene. Meta's SAM 3.1 segments every capture first, separating static background
+from moving subjects so each can take the right reconstruction path. The end goal is 3D *video* from 2D phone videos:
+movement included, not assumed away. What you see tonight is frame one of
+that video — the pipeline is frame-independent by design, and SAM already
+separates moving people per frame, so the road to full 3D video is fusing the
+static layer once and the moving layers every frame — nothing discarded.
 
 ## How it works
 
 1. **Capture (no app install):** phones open `/capture/` in the browser, join
    a session, and photograph the scene. Photos + metadata stream to the
    aggregator (stdlib-only Python server).
-2. **Segment (Meta SAM 3.1):** `pipeline/segment.py` masks each photo —
-   subject isolation or occluder removal — verified live on 57/63 session
-   photos via the Meta Model API.
+2. **Segment (Meta SAM 3.1):** `pipeline/segment.py` separates each photo
+   into static vs moving layers (verified live on 57/63 photos via the Meta
+   Model API). Tonight the static layer fuses; the masks are the routing that
+   sends moving subjects down the dynamic track next.
 3. **Pose:** COLMAP sparse reconstruction registers the views (56/63 across
    all three phones in the demo session).
 4. **Coverage:** `/cover/` renders every phone as a 3D camera frustum plus

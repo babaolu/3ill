@@ -1,0 +1,49 @@
+# 3ill completion roadmap (1 month: product + dynamic pilot)
+
+Decided 2026-11-02: ship a polished stills-to-3D product AND run a time-boxed
+pilot proving per-frame dynamic reconstruction (the 3D-video path).
+
+## Week 1 — Ingest + hardening (this week)
+
+- [x] Video ingest: phone video upload (`/videos` endpoint, capture page),
+  `pipeline/frames.py` (ffmpeg → timestamped frames + manifest + manual
+  per-video offsets for cross-phone sync v1).
+- [x] Masked-reconstruct verify: masked set registered **52/63 vs 56/63
+  baseline** (4270 pts). Finding: background stripping *cost* 4 views here —
+  floors/walls carried useful connectivity features. SAM's value is dynamic
+  routing (person layer), not a static-registration boost. Bake stays on
+  unmasked photos.
+- [ ] One-command E2E: capture → segment → sparse → poses → cover, documented
+  and rehearsed from a clean session.
+- [ ] Viewer polish: loading states, error surfaces, dense-layer toggle.
+- Success: a new textured scene goes phone → orbit in <15 min attended.
+
+## Week 2 — Product surface
+
+- Live pose streaming spike: phones POST pose (+frames) during capture;
+  aggregator shows coverage growing in `/cover/` in near-real-time.
+- Placement guidance v1: from live poses, compute uncovered directions and
+  show "move here" hints (next-best-view over frustum coverage).
+- Docs + tests: user guide, `tests/` for frames/poses paths, README trim.
+- Success: guided capture demonstrably covers more than unguided (same phones).
+
+## Week 3 — Dynamic pilot (time-boxed)
+
+- Per-slice poses: group frames by timestamp across videos (manual offsets),
+  reconstruct each slice's multi-view set; measure registration vs slice size.
+- Dynamic composite: static background (all frames) + one moving subject
+  (SAM-routed, per-slice) rendered together — the "frame N of the video" demo.
+- Auto-sync spike: clap/audio-spike alignment to replace manual offsets.
+- Success: a 5-second, 2-view clip renders as moving 3D. If the pilot fails
+  its timebox, ship the static product and write up the gap honestly.
+
+## Week 4 — Demo + buffer
+
+- Pilot demo cut (or static-product showcase), backup video, final docs.
+- Buffer for whatever slipped. No new features after mid-week.
+
+## Explicitly out of scope (month 2+)
+
+Phone-as-aggregator, compute lending across phones, splat photorealism,
+voice/Wonder integrations beyond docs. The cloud/local split stays: laptop
+captures + poses, cloud GPU densifies.

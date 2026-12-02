@@ -9,6 +9,7 @@ API:
   GET  /api/sessions                        -> {"sessions": [...]}
   GET  /api/sessions/<id>                   -> {"id", "photos": [{file, device, ...}]}
   POST /api/sessions/<id>/photos?device=..  (raw image bytes in body)
+  POST /api/sessions/<id>/videos?device=..  (raw video bytes in body)
   GET  /data/<id>/<file>                    -> uploaded file
   GET  /capture/  GET /viewer/              -> phone + laptop pages
 """
@@ -26,6 +27,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 MAX_BYTES = 25 * 1024 * 1024
+MAX_VIDEO_BYTES = 500 * 1024 * 1024
+IMG_EXTS = (".jpg", ".jpeg", ".png", ".webp")
+VID_EXTS = (".mp4", ".webm", ".mov")
 
 
 def safe_name(value):
@@ -109,19 +113,24 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"id": sid})
             return
 
-        if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "photos":
+        if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] in ("photos", "videos"):
+            kind = parts[3]
             sid = safe_name(parts[2])
             if not sid or not os.path.isdir(os.path.join(DATA, sid)):
                 self.send_error(404)
                 return
-            if length <= 0 or length > MAX_BYTES:
+            cap = MAX_VIDEO_BYTES if kind == "videos" else MAX_BYTES
+            if length <= 0 or length > cap:
                 self.send_error(413)
                 return
             body = self.rfile.read(length)
             ctype = self.headers.get("Content-Type", "")
-            ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}.get(
-                ctype.split(";")[0].strip(), "jpg"
-            )
+            if kind == "videos":
+                ext = {"video/mp4": "mp4", "video/webm": "webm",
+                       "video/quicktime": "mov"}.get(ctype.split(";")[0].strip(), "mp4")
+            else:
+                ext = {"image/jpeg": "jpg", "image/png": "png",
+                       "image/webp": "webp"}.get(ctype.split(";")[0].strip(), "jpg")
             query = urllib.parse.parse_qs(url.query)
             device = safe_name(query.get("device", ["phone"])[0]) or "phone"
             stamp = "%s-%s" % (device, time.strftime("%H%M%S"))
@@ -151,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def session_info(sid):
-    info = {"id": sid, "photos": []}
+    info = {"id": sid, "photos": [], "videos": []}
     sdir = os.path.join(DATA, sid)
     if not os.path.isdir(sdir):
         return info
@@ -161,9 +170,11 @@ def session_info(sid):
         meta_path = os.path.join(sdir, fname + ".json")
         if os.path.isfile(meta_path):
             with open(meta_path) as f:
-                info["photos"].append(json.load(f))
+                entry = json.load(f)
         else:
-            info["photos"].append({"file": fname})
+            entry = {"file": fname}
+        key = "videos" if fname.lower().endswith(VID_EXTS) else "photos"
+        info[key].append(entry)
     return info
 
 
