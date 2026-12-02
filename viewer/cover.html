@@ -9,6 +9,8 @@
   button { font-size: 1em; padding: .4em .8em; }
   #view { width: 100%; aspect-ratio: 4/3; background: #111; margin-top: .8em; }
   #status { margin-top: .5em; color: #333; }
+  #status.loading { color: #666; font-style: italic; }
+  #status.error { color: #b00; font-weight: bold; }
   .note { background: #fff8e1; padding: .5em; margin-top: .8em; }
 </style>
 <h1>3ill coverage <small>(camera poses + sparse points)</small></h1>
@@ -34,7 +36,12 @@ CDN.</p>
 </script>
 <script type="module">
 const $ = id => document.getElementById(id);
-function status(msg) { $('status').textContent = msg; }
+function status(msg, kind) {
+  const el = $('status');
+  el.textContent = msg;
+  el.className = kind || '';
+}
+let loading = false;
 try {
   const r = await fetch('/api/sessions');
   const j = await r.json();
@@ -43,17 +50,24 @@ try {
     o.value = o.textContent = s;
     $('session').appendChild(o);
   });
-} catch (e) { status('cannot list sessions: ' + e); }
+} catch (e) { status('cannot list sessions: ' + e, 'error'); }
+if (!$('session').options.length && !$('status').className)
+  status('no sessions yet — capture photos via /capture/ first');
 
 $('load').addEventListener('click', async () => {
+  if (loading) return;
   const sid = $('session').value;
-  if (!sid) return;
+  if (!sid) { status('pick a session first', 'error'); return; }
+  loading = true;
+  $('load').disabled = true;
+  status('loading ' + sid + ' …', 'loading');
+  try {
   let THREE, OrbitControls;
   try {
     THREE = await import('three');
     ({OrbitControls} = await import('three/addons/controls/OrbitControls.js'));
   } catch (e) {
-    status('three.js CDN failed — are you offline? (' + e + ')');
+    status('three.js CDN failed — are you offline? (' + e + ')', 'error');
     return;
   }
   let cover;
@@ -62,12 +76,22 @@ $('load').addEventListener('click', async () => {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     cover = await r.json();
   } catch (e) {
-    status('no cover.json for ' + sid + ' — run poses_to_json.py first (' + e + ')');
+    status('no cover.json for ' + sid + ' — run poses_to_json.py first (' + e + ')', 'error');
+    return;
+  }
+  if (!(cover.cameras || []).length) {
+    status('cover.json for ' + sid + ' has 0 cameras — sparse registration found nothing', 'error');
     return;
   }
   const el = $('view');
   el.innerHTML = '';
-  const renderer = new THREE.WebGLRenderer({antialias: true});
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({antialias: true});
+  } catch (e) {
+    status('WebGL unavailable in this browser (' + e + ')', 'error');
+    return;
+  }
   renderer.setSize(el.clientWidth, el.clientHeight);
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
@@ -172,6 +196,10 @@ $('load').addEventListener('click', async () => {
   $('t-frustums').onchange = syncLayers;
   $('t-sparse').onchange = syncLayers;
   $('t-dense').onchange = syncLayers;
+  } finally {
+    loading = false;
+    $('load').disabled = false;
+  }
 });
 </script>
 </html>

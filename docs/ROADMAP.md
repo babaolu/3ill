@@ -18,7 +18,10 @@ pilot proving per-frame dynamic reconstruction (the 3D-video path).
   63-photo session `e2e-full-20261202-023054`: **56/63, matches baseline**,
   serves via `/data/`. Learning: 12-photo subsets under-register (2-6/12)
   on this scene — connectivity needs the full graph, so rehearse full-set.
-- [ ] Viewer polish: loading states, error surfaces, dense-layer toggle.
+- [x] Viewer polish: `/cover/` layer toggles + loading state (button
+  disables, "loading …" status, double-click guard) + error surfaces
+  (CDN / missing cover.json / 0 cameras / no WebGL / empty session
+  list, all styled red). JS syntax-checked + serve-verified.
 - Success: a new textured scene goes phone → orbit in <15 min attended.
 
 ## Week 2 — Product surface
