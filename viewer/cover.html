@@ -10,6 +10,7 @@
   #view { width: 100%; aspect-ratio: 4/3; background: #111; margin-top: .8em; }
   #status { margin-top: .5em; color: #333; }
   #status.loading { color: #666; font-style: italic; }
+  #liveinfo { margin-top: .3em; color: #060; }
   #status.error { color: #b00; font-weight: bold; }
   .note { background: #fff8e1; padding: .5em; margin-top: .8em; }
 </style>
@@ -20,7 +21,9 @@
   <label><input type="checkbox" id="t-frustums" checked> frustums</label>
   <label><input type="checkbox" id="t-sparse" checked> sparse</label>
   <label><input type="checkbox" id="t-dense" checked> dense</label>
+  <label><input type="checkbox" id="live"> live</label>
 </p>
+<div id="liveinfo"></div>
 <div id="view"></div>
 <div id="status">pick a session</div>
 <p class="note"><b>What this is:</b> every registered phone photo drawn as a
@@ -53,6 +56,54 @@ try {
 } catch (e) { status('cannot list sessions: ' + e, 'error'); }
 if (!$('session').options.length && !$('status').className)
   status('no sessions yet — capture photos via /capture/ first');
+
+// Live layer (spike): poll pose pings every 2s for the selected session.
+// Pings are unregistered activity, NOT reconstruction — no invented geometry.
+// Every 10s also re-check cover.json and flag when poses have grown.
+let liveTimer = null, liveSince = 0, livePolls = 0;
+let loadedSid = '', loadedCams = 0;
+const liveCounts = {};
+$('live').onchange = () => {
+  if ($('live').checked) {
+    liveSince = 0; livePolls = 0;
+    for (const k in liveCounts) delete liveCounts[k];
+    void pollLive();
+    liveTimer = setInterval(pollLive, 2000);
+  } else {
+    clearInterval(liveTimer);
+    liveTimer = null;
+    $('liveinfo').textContent = '';
+  }
+};
+async function pollLive() {
+  const sid = $('session').value;
+  if (!sid) { $('liveinfo').textContent = 'pick a session'; return; }
+  try {
+    const r = await fetch('/api/sessions/' + encodeURIComponent(sid) + '/poses?since=' + liveSince);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    (j.poses || []).forEach(p => {
+      liveSince = Math.max(liveSince, p.t || 0);
+      const d = liveCounts[p.device] || (liveCounts[p.device] = {n: 0, heading: null});
+      d.n++;
+      if (p.heading !== undefined) d.heading = p.heading;
+    });
+    const parts = Object.entries(liveCounts).map(([d, s]) =>
+      d + ': ' + s.n + ' ping' + (s.n === 1 ? '' : 's') + (s.heading !== null ? ', ' + s.heading + '°' : ''));
+    let msg = parts.length ? ('LIVE (unregistered pings): ' + parts.join(' · '))
+                           : 'LIVE: waiting for pings…';
+    if (++livePolls % 5 === 0 && sid === loadedSid && loadedSid) {
+      try {
+        const rc = await fetch('/data/' + encodeURIComponent(sid) + '/cover.json');
+        if (rc.ok) {
+          const n = ((await rc.json()).cameras || []).length;
+          if (n !== loadedCams) msg += ' — cover.json updated (' + loadedCams + '→' + n + '), press Load';
+        }
+      } catch (e) { /* cover re-check is best-effort */ }
+    }
+    $('liveinfo').textContent = msg;
+  } catch (e) { $('liveinfo').textContent = 'live poll failed (' + e + ')'; }
+}
 
 $('load').addEventListener('click', async () => {
   if (loading) return;
@@ -187,6 +238,7 @@ $('load').addEventListener('click', async () => {
   })();
   status(cams.length + ' cameras, ' + pts.length + ' sparse + ' + nDense +
     ' dense points. drag to orbit, scroll to zoom.');
+  loadedSid = sid; loadedCams = cams.length;
   const syncLayers = () => {
     frustumGroup.visible = $('t-frustums').checked;
     if (sparsePts) sparsePts.visible = $('t-sparse').checked;

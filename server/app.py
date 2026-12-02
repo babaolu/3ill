@@ -10,6 +10,8 @@ API:
   GET  /api/sessions/<id>                   -> {"id", "photos": [{file, device, ...}]}
   POST /api/sessions/<id>/photos?device=..  (raw image bytes in body)
   POST /api/sessions/<id>/videos?device=..  (raw video bytes in body)
+  POST /api/sessions/<id>/poses             (JSON {device, heading?, x?, y?, z?})
+  GET  /api/sessions/<id>/poses[?since=..]  (pose pings, for live polling)
   GET  /data/<id>/<file>                    -> uploaded file
   GET  /capture/  GET /viewer/              -> phone + laptop pages
 """
@@ -95,6 +97,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"sessions": sessions})
             elif len(parts) == 3 and safe_name(parts[2]):
                 self.send_json(session_info(parts[2]))
+            elif len(parts) == 4 and parts[3] == "poses" and safe_name(parts[2]):
+                sid = safe_name(parts[2])
+                try:
+                    since = float(urllib.parse.parse_qs(url.query).get("since", [0])[0])
+                except ValueError:
+                    since = 0.0
+                poses = []
+                ppath = os.path.join(DATA, sid, "poses.jsonl")
+                if os.path.isfile(ppath):
+                    with open(ppath) as f:
+                        for line in f:
+                            try:
+                                rec = json.loads(line)
+                            except ValueError:
+                                continue
+                            if rec.get("t", 0) > since:
+                                poses.append(rec)
+                self.send_json({"poses": poses})
             else:
                 self.send_error(404)
         else:
@@ -111,6 +131,33 @@ class Handler(BaseHTTPRequestHandler):
             sid = new_session_id()
             os.makedirs(os.path.join(DATA, sid), exist_ok=True)
             self.send_json({"id": sid})
+            return
+
+        if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "poses":
+            sid = safe_name(parts[2])
+            if not sid or not os.path.isdir(os.path.join(DATA, sid)):
+                self.send_error(404)
+                return
+            if length <= 0 or length > 64 * 1024:
+                self.send_error(413)
+                return
+            try:
+                rec = json.loads(self.rfile.read(length).decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                self.send_error(400)
+                return
+            if not isinstance(rec, dict):
+                self.send_error(400)
+                return
+            query = urllib.parse.parse_qs(url.query)
+            device = safe_name(rec.get("device") or query.get("device", ["phone"])[0]) or "phone"
+            out = {"device": device, "t": time.time()}
+            for key in ("heading", "x", "y", "z"):
+                if key in rec and isinstance(rec[key], (int, float)) and not isinstance(rec[key], bool):
+                    out[key] = float(rec[key])
+            with open(os.path.join(DATA, sid, "poses.jsonl"), "a") as f:
+                f.write(json.dumps(out) + "\n")
+            self.send_json(out, status=201)
             return
 
         if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] in ("photos", "videos"):
@@ -160,12 +207,18 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def session_info(sid):
-    info = {"id": sid, "photos": [], "videos": []}
+    info = {"id": sid, "photos": [], "videos": [], "poses_count": 0}
     sdir = os.path.join(DATA, sid)
     if not os.path.isdir(sdir):
         return info
+    ppath = os.path.join(sdir, "poses.jsonl")
+    if os.path.isfile(ppath):
+        with open(ppath) as f:
+            info["poses_count"] = sum(1 for _ in f)
     for fname in sorted(os.listdir(sdir)):
         if fname.endswith(".json"):
+            continue
+        if fname == "poses.jsonl" or not os.path.isfile(os.path.join(sdir, fname)):
             continue
         meta_path = os.path.join(sdir, fname + ".json")
         if os.path.isfile(meta_path):

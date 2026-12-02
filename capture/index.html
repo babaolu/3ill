@@ -21,6 +21,7 @@
 <p><button id="snap">Upload photo</button></p>
 <p><input id="vfile" type="file" accept="video/*"></p>
 <p><button id="vup">Upload video</button></p>
+<p><button id="ping">Ping pose</button> <span id="compass"></span></p>
 <img id="preview" alt="">
 <div id="log">ready</div>
 <script>
@@ -51,6 +52,44 @@ $('snap').addEventListener('click', async () => {
     const j = await r.json();
     log(r.ok ? 'saved ' + j.file + ' (' + j.bytes + ' bytes)' : 'error: ' + JSON.stringify(j));
     $('file').value = '';
+  } catch (e) { log('error: ' + e); }
+});
+async function readHeading(timeoutMs) {
+  // Best-effort compass heading 0-360, or null. Never blocks the ping:
+  // desktops have no compass and iOS may deny permission (spike scope).
+  if (!('DeviceOrientationEvent' in window)) return null;
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function')
+      await DeviceOrientationEvent.requestPermission();
+  } catch (e) { return null; }
+  return new Promise(resolve => {
+    const to = setTimeout(() => {
+      window.removeEventListener('deviceorientation', h);
+      resolve(null);
+    }, timeoutMs);
+    function h(e) {
+      if (e.alpha === null || e.alpha === undefined) return;
+      clearTimeout(to);
+      window.removeEventListener('deviceorientation', h);
+      resolve(Math.round(((360 - e.alpha) % 360) * 10) / 10);
+    }
+    window.addEventListener('deviceorientation', h);
+  });
+}
+$('ping').addEventListener('click', async () => {
+  try {
+    const sid = await ensureSession();
+    const device = $('device').value.trim() || 'phone';
+    const heading = await readHeading(1500);
+    const body = {device};
+    if (heading !== null) body.heading = heading;
+    const r = await fetch('/api/sessions/' + encodeURIComponent(sid) + '/poses',
+      {method: 'POST', headers: {'Content-Type': 'application/json'},
+       body: JSON.stringify(body)});
+    const j = await r.json();
+    $('compass').textContent = heading !== null ? ('heading ' + heading + '°') : 'no compass';
+    log(r.ok ? 'ping saved (' + j.device + (heading !== null ? ', ' + heading + '°' : '') + ')'
+             : 'error: ' + JSON.stringify(j));
   } catch (e) { log('error: ' + e); }
 });
 $('vup').addEventListener('click', async () => {

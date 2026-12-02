@@ -26,8 +26,11 @@ pilot proving per-frame dynamic reconstruction (the 3D-video path).
 
 ## Week 2 — Product surface
 
-- Live pose streaming spike: phones POST pose (+frames) during capture;
-  aggregator shows coverage growing in `/cover/` in near-real-time.
+- [x] Live pose streaming spike: `POST/GET .../poses` (JSONL store,
+  `?since=` poll, `poses_count` in session info) + capture-page Ping with
+  best-effort compass + `/cover/` live layer (2s poll, per-device
+  counts/headings, cover.json-update notice). Pings labeled unregistered
+  activity — no invented geometry. Suite 6/6 incl. `tests/test_poses.py`.
 - Placement guidance v1: from live poses, compute uncovered directions and
   show "move here" hints (next-best-view over frustum coverage).
 - Docs + tests: user guide, `tests/` for frames/poses paths, README trim.
