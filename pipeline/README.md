@@ -13,7 +13,17 @@ scene/render step is the next build.
 ## Run
 
 ```bash
-# capture photos first via /capture/, then:
+# capture photos first via /capture/, then one command runs the whole chain:
+bash pipeline/e2e.sh data/<session-id> [--concept person]
+# -> segment (skipped cleanly when MODEL_API_KEY is unset)
+# -> reconstruct.py (sparse poses) -> poses_to_json.py (cover.json)
+# Warns when registration is below 2/3 of photos (capture more overlap).
+# Rehearsed 2026-12-02 on a clean 63-photo session: 56/63, matching baseline.
+```
+
+The individual steps (same thing `e2e.sh` runs):
+
+```bash
 python3 pipeline/reconstruct.py --session data/<session-id>
 # poses land in data/<session-id>/work/sparse/
 ```

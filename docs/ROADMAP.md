@@ -13,8 +13,11 @@ pilot proving per-frame dynamic reconstruction (the 3D-video path).
   floors/walls carried useful connectivity features. SAM's value is dynamic
   routing (person layer), not a static-registration boost. Bake stays on
   unmasked photos.
-- [ ] One-command E2E: capture → segment → sparse → poses → cover, documented
-  and rehearsed from a clean session.
+- [x] One-command E2E: `pipeline/e2e.sh` (segment → sparse → poses →
+  cover, with <2/3-registration warning). Rehearsed 2026-12-02 on clean
+  63-photo session `e2e-full-20261202-023054`: **56/63, matches baseline**,
+  serves via `/data/`. Learning: 12-photo subsets under-register (2-6/12)
+  on this scene — connectivity needs the full graph, so rehearse full-set.
 - [ ] Viewer polish: loading states, error surfaces, dense-layer toggle.
 - Success: a new textured scene goes phone → orbit in <15 min attended.
 
