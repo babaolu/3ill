@@ -5,44 +5,33 @@ of the physical scene; 3ill fuses them into a navigable 3D scene you can move a
 virtual camera through — like a video game whose world is built live from
 everyone's phones.
 
-- **Capture phones** stream photos/video + pose to one aggregator session.
-- **Compute-lender phones** (camera off) take pipeline stages: decode, feature
-  extraction, tile rendering.
-- **Viewer** places a virtual eye anywhere in the fused scene and rotates it.
-- **Placement guide** finds positions where the fewest phones cover the scene,
-  shows blind spots, and re-plans live when a phone drifts.
+- **Capture phones** stream photos/video + pose pings to one aggregator
+  session (browser page, no app install).
+- **Pipeline** registers the views (COLMAP), segments with SAM 3.1, and
+  fuses them into a point-cloud scene (`bash pipeline/e2e.sh data/<id>`).
+- **Coverage viewer** orbits a virtual camera through every registered
+  frustum + the cloud, with live capture activity and next-best-view
+  "move here" guidance.
 
-Built for the Meta Global AI Developer Hackathon. See [docs/HACKATHON.md](docs/HACKATHON.md)
-for the demo strategy, [docs/PLAN.md](docs/PLAN.md) for the feasibility plan,
-and [docs/STATE_OF_ART.md](docs/STATE_OF_ART.md) for prior-art notes.
+Start here: [docs/USER_GUIDE.md](docs/USER_GUIDE.md) (15-minute
+phone-to-3D walkthrough). Built for the Meta Global AI Developer
+Hackathon — see [docs/HACKATHON.md](docs/HACKATHON.md) for the demo
+strategy and [docs/SUBMISSION.md](docs/SUBMISSION.md) for the pitch.
 
 ## Repo layout
 
-- `server/` — aggregator: sessions, photo/pose ingest, static pages (stdlib-only Python).
-- `capture/` — phone capture web page (no app install: open in the phone browser).
-- `viewer/` — session viewer web page (v0 preview; true novel-view render is the pipeline target).
-- `pipeline/` — reconstruction scripts (pose estimation → scene → render).
-- `docs/` — plan, state of art, hackathon strategy.
-
-## Quickstart (2 minutes, no installs)
-
-```bash
-python3 server/app.py            # serves on http://<your-laptop-ip>:8000
-```
-
-1. On each phone (same WiFi): open `http://<laptop-ip>:8000/capture/`, create or
-   join a session, snap photos around the scene.
-2. On the laptop: open `http://localhost:8000/viewer/`, enter the session id,
-   and orbit the v0 preview.
-
-Captured sessions land in `data/<session-id>/` (git-ignored).
+- `server/` — aggregator: sessions, photo/video/pose ingest, static pages
+  (stdlib-only Python, `python3 server/app.py`).
+- `capture/` — phone capture web page.
+- `viewer/` — photo orbit (`/viewer/`) + 3D coverage scene (`/cover/`).
+- `pipeline/` — `e2e.sh`, reconstruction, segmentation, frames, guidance.
+- `tests/` — `python3 -m unittest discover tests`.
+- `docs/` — user guide, plan, cloud runbook, roadmap.
 
 ## Roadmap
 
-- **Phase 0** — static proof: synced phone photos → poses → navigable 3D view.
-- **Phase 1** — live poses + coverage/blind-spot guidance.
-- **Phase 2** — near-live dynamic views (laptop-class aggregator).
-- **Phase 3** — phone-as-aggregator, quality-vs-phone-count scaling.
-- **Phase 4** — compute lending across camera-off phones.
-
-Details in [docs/PLAN.md](docs/PLAN.md).
+Phases 0–1 (static proof, live activity + guidance) are built; Phase 2
+(near-live dynamic views) is the active pilot. Details in
+[docs/PLAN.md](docs/PLAN.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+Out of scope for now: phone-as-aggregator, compute lending, splat
+photorealism.

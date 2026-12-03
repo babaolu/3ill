@@ -37,7 +37,9 @@ pilot proving per-frame dynamic reconstruction (the 3D-video path).
   gap 50.8°" — a real hole found. v1 follows registered poses, not live
   pings (pings carry no positions yet); relative-to-3D-view guidance, not
   compass bearings. Suite 12/12 incl. `tests/test_guide.py`.
-- Docs + tests: user guide, `tests/` for frames/poses paths, README trim.
+- [x] Docs + tests: `docs/USER_GUIDE.md` (15-min walkthrough), README
+  trimmed to match reality (all doc links verified), suite 12/12 with
+  `tests/` for frames/poses/guide/reconstruct paths.
 - Success: guided capture demonstrably covers more than unguided (same phones).
 
 ## Week 3 — Dynamic pilot (time-boxed)
