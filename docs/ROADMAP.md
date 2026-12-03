@@ -44,8 +44,15 @@ pilot proving per-frame dynamic reconstruction (the 3D-video path).
 
 ## Week 3 — Dynamic pilot (time-boxed)
 
-- Per-slice poses: group frames by timestamp across videos (manual offsets),
-  reconstruct each slice's multi-view set; measure registration vs slice size.
+- [x] Per-slice poses: `pipeline/slices.py` (frames.json or `--photos`
+  stills path, window grouping, per-slice reconstruct + cover.json,
+  `slices.json` report). Rehearsed on hero stills (11 slices, 6 ran):
+  **14/37 frames registered (38%), only 2-3 views/slice** — bigger
+  slices didn't help (unconnectable viewpoints). Finding: independent
+  per-slice reconstruction is too weak for the composite; pivot to
+  shared-model + per-slice localization (register all frames once,
+  localize each slice's images against it). Note: stills slice by
+  upload-arrival time; video frames use media time + manual offsets.
 - Dynamic composite: static background (all frames) + one moving subject
   (SAM-routed, per-slice) rendered together — the "frame N of the video" demo.
 - Auto-sync spike: clap/audio-spike alignment to replace manual offsets.
