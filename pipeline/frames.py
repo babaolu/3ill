@@ -7,7 +7,8 @@ For each *.mp4/*.webm/*.mov in the session dir, ffmpeg extracts frames to
 work/frames/<video>_f%04d.jpg and records work/frames.json:
 [{video, frame, t_ms}]. t_ms includes the per-video manual offset from
 OFF.json ({video_filename: ms}, default 0) — the v1 cross-phone sync;
-auto-sync (audio spike) is a later step. Stdlib only; requires ffmpeg.
+generate it automatically with pipeline/sync.py (clap sync).
+Stdlib only; requires ffmpeg.
 """
 import argparse
 import json

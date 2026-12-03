@@ -30,8 +30,10 @@ session id (or leave blank for a new one), set a device name, then:
   content with a neighbor. Walk around the subject, 20-60 photos total.
   Textured subjects work; blank walls don't.
 - **Video (optional):** upload clips; extract frames later with
-  `python3 pipeline/frames.py --session data/<id> --fps 2`
-  (see `--offsets` in `pipeline/frames.py` for multi-phone sync v1).
+  `python3 pipeline/frames.py --session data/<id> --fps 2`. For
+  multi-phone sync, clap once early on all phones and run
+  `python3 pipeline/sync.py --session data/<id>` first, then pass its
+  `work/offsets-auto.json` via `--offsets` (manual offsets still work).
 - **Pose pings (optional):** Ping pose posts a lightweight ping
   (device + compass heading when the browser provides one). Pings show
   up live on the coverage page; they are unregistered activity markers,

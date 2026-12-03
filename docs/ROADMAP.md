@@ -62,7 +62,10 @@ pilot proving per-frame dynamic reconstruction (the 3D-video path).
 - [ ] Subject layer (composite half 2): SAM-routed moving subject per
   slice rendered with the static background. BLOCKED on footage: needs
   2+ synced phone videos with motion (+ MODEL_API_KEY for SAM).
-- Auto-sync spike: clap/audio-spike alignment to replace manual offsets.
+- [x] Auto-sync spike: `pipeline/sync.py` (envelope cross-correlation,
+  `work/offsets-auto.json` for frames.py, per-pair confidence + WEAK
+  warnings). Verified on ffmpeg clips with a known 3 s shift: exact
+  -3000 ms, conf 1.00. Suite 21/21 incl. `tests/test_sync.py`.
 - Success: a 5-second, 2-view clip renders as moving 3D. If the pilot fails
   its timebox, ship the static product and write up the gap honestly.
 
