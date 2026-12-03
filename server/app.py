@@ -86,10 +86,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_static(os.path.join(ROOT, "viewer", "index.html"))
         elif parts[0] == "cover":
             self.send_static(os.path.join(ROOT, "viewer", "cover.html"))
-        elif parts[0] == "data" and len(parts) == 3:
-            sid, fname = safe_name(parts[1]), safe_name(parts[2])
-            if sid and fname:
-                self.send_static(os.path.join(DATA, sid, fname))
+        elif parts[0] == "data" and 3 <= len(parts) <= 6:
+            # Nested artifacts (work/slices.json, work/loc/*.json, ...) as
+            # well as top-level files. Every part must be safe (no "..").
+            safe = [safe_name(p) for p in parts[1:]]
+            if all(safe):
+                self.send_static(os.path.join(DATA, *safe))
             else:
                 self.send_error(400)
         elif parts[0] == "api" and parts[1:2] == ["sessions"]:

@@ -12,6 +12,7 @@
   #status.loading { color: #666; font-style: italic; }
   #liveinfo { margin-top: .3em; color: #060; }
   #guideinfo { margin-top: .3em; color: #044; }
+  #sliceinfo { margin-top: .3em; color: #404; }
   #status.error { color: #b00; font-weight: bold; }
   .note { background: #fff8e1; padding: .5em; margin-top: .8em; }
 </style>
@@ -24,9 +25,12 @@
   <label><input type="checkbox" id="t-dense" checked> dense</label>
   <label><input type="checkbox" id="live"> live</label>
   <label><input type="checkbox" id="t-guide"> guide</label>
+  <label><input type="checkbox" id="t-slices"> slices</label>
+  <span id="slice-ctl" hidden><input type="range" id="slice-slider" min="0" max="0" value="0"> <button id="slice-play">Play</button></span>
 </p>
 <div id="liveinfo"></div>
 <div id="guideinfo"></div>
+<div id="sliceinfo"></div>
 <div id="view"></div>
 <div id="status">pick a session</div>
 <p class="note"><b>What this is:</b> every registered phone photo drawn as a
@@ -65,6 +69,8 @@ if (!$('session').options.length && !$('status').className)
 // Every 10s also re-check cover.json and flag when poses have grown.
 let liveTimer = null, liveSince = 0, livePolls = 0;
 let guideArrow = null;
+let sliceSwap = null, fullCams = null;
+const sliceState = {frames: [], idx: 0, timer: null};
 let loadedSid = '', loadedCams = 0;
 const liveCounts = {};
 $('live').onchange = () => {
@@ -109,6 +115,68 @@ async function pollLive() {
   } catch (e) { $('liveinfo').textContent = 'live poll failed (' + e + ')'; }
 }
 
+// Slice scrub (pilot pose track): step through per-slice poses in the
+// SHARED map frame — static points stay, frustums show cameras live at
+// time N. Needs work/localize.json + work/loc/*.json (localize.py).
+function stopSlices() {
+  if (sliceState.timer) { clearInterval(sliceState.timer); sliceState.timer = null; }
+  $('slice-play').textContent = 'Play';
+}
+async function showSlice(sid, i) {
+  sliceState.idx = (i + sliceState.frames.length) % sliceState.frames.length;
+  const fr = sliceState.frames[sliceState.idx];
+  $('slice-slider').value = sliceState.idx;
+  try {
+    const r = await fetch('/data/' + encodeURIComponent(sid) + '/work/loc/' + fr.id + '.json');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const sl = await r.json();
+    sliceSwap(sl.cameras || []);
+    const when = new Date(fr.t_ms).toISOString().slice(11, 19);
+    $('sliceinfo').textContent = 'frame ' + (sliceState.idx + 1) + '/' + sliceState.frames.length +
+      ' · ' + fr.id + ' · ' + when + ' · ' + fr.localized + '/' + fr.n_frames +
+      ' localized (' + fr.views.join('+') + ')';
+  } catch (e) { $('sliceinfo').textContent = 'slice ' + fr.id + ' failed (' + e + ')'; }
+}
+$('t-slices').onchange = async () => {
+  stopSlices();
+  if (!$('t-slices').checked) {
+    $('sliceinfo').textContent = '';
+    $('slice-ctl').hidden = true;
+    if (sliceSwap && fullCams) sliceSwap(fullCams);
+    return;
+  }
+  const sid = $('session').value;
+  if (!sid || !sliceSwap) {
+    $('sliceinfo').textContent = !sid ? 'pick a session' : 'load the 3D scene first (press Load)';
+    $('t-slices').checked = false;
+    return;
+  }
+  try {
+    const r = await fetch('/data/' + encodeURIComponent(sid) + '/work/localize.json');
+    if (!r.ok) throw new Error('no localize.json — run pipeline/localize.py first');
+    sliceState.frames = ((await r.json()).slices || []).filter(s => s.localized > 0);
+    if (!sliceState.frames.length) throw new Error('no localized slices');
+    $('slice-ctl').hidden = false;
+    $('slice-slider').max = sliceState.frames.length - 1;
+    $('slice-slider').value = 0;
+    await showSlice(sid, 0);
+  } catch (e) {
+    $('sliceinfo').textContent = 'slices unavailable (' + e.message + ')';
+    $('t-slices').checked = false;
+  }
+};
+$('slice-slider').oninput = () => {
+  const sid = $('session').value;
+  if (sid && sliceState.frames.length) void showSlice(sid, +$('slice-slider').value);
+};
+$('slice-play').onclick = () => {
+  const sid = $('session').value;
+  if (!sid || !sliceState.frames.length) return;
+  if (sliceState.timer) { stopSlices(); return; }
+  $('slice-play').textContent = 'Pause';
+  sliceState.timer = setInterval(() => void showSlice(sid, sliceState.idx + 1), 900);
+};
+
 $('load').addEventListener('click', async () => {
   if (loading) return;
   const sid = $('session').value;
@@ -119,6 +187,11 @@ $('load').addEventListener('click', async () => {
   $('t-guide').checked = false;
   $('guideinfo').textContent = '';
   guideArrow = null;
+  $('t-slices').checked = false;
+  $('sliceinfo').textContent = '';
+  $('slice-ctl').hidden = true;
+  stopSlices();
+  sliceSwap = null; fullCams = null;
   try {
   let THREE, OrbitControls;
   try {
@@ -167,36 +240,48 @@ $('load').addEventListener('click', async () => {
   controls.target.copy(ctr);
 
   // Camera frustums (red) + view-direction ticks (green).
-  const frustumPts = [], tickPts = [];
+  // Built by frustumGroupFor() so the slice scrub can swap time-steps.
   const size = spread * 0.12;
-  cams.forEach(c => {
-    const p = new THREE.Vector3(...c.pos);
-    const q = new THREE.Quaternion(c.quat[1], c.quat[2], c.quat[3], c.quat[0]);
-    const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-    const up = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
-    const right = new THREE.Vector3().crossVectors(dir, up).normalize();
-    const up2 = new THREE.Vector3().crossVectors(right, dir).normalize();
-    const hh = size * (c.h / c.w), hw = size;
-    const apex = p.clone();
-    const base = p.clone().addScaledVector(dir, size);
-    const corners = [
-      base.clone().addScaledVector(right, -hw).addScaledVector(up2, -hh),
-      base.clone().addScaledVector(right, hw).addScaledVector(up2, -hh),
-      base.clone().addScaledVector(right, hw).addScaledVector(up2, hh),
-      base.clone().addScaledVector(right, -hw).addScaledVector(up2, hh)];
-    for (let i = 0; i < 4; i++) {
-      frustumPts.push(apex, corners[i], corners[i], corners[(i + 1) % 4]);
-    }
-    tickPts.push(p, p.clone().addScaledVector(dir, size * 2));
-  });
   function lines(pts, color) {
     const g = new THREE.BufferGeometry().setFromPoints(pts);
     return new THREE.LineSegments(g, new THREE.LineBasicMaterial({color}));
   }
-  const frustumGroup = new THREE.Group();
-  if (frustumPts.length) frustumGroup.add(lines(frustumPts, 0xff5555));
-  if (tickPts.length) frustumGroup.add(lines(tickPts, 0x55ff55));
+  function frustumGroupFor(clist) {
+    const frustumPts = [], tickPts = [];
+    clist.forEach(c => {
+      const p = new THREE.Vector3(...c.pos);
+      const q = new THREE.Quaternion(c.quat[1], c.quat[2], c.quat[3], c.quat[0]);
+      const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      const up = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
+      const right = new THREE.Vector3().crossVectors(dir, up).normalize();
+      const up2 = new THREE.Vector3().crossVectors(right, dir).normalize();
+      const hh = size * (c.h / c.w), hw = size;
+      const apex = p.clone();
+      const base = p.clone().addScaledVector(dir, size);
+      const corners = [
+        base.clone().addScaledVector(right, -hw).addScaledVector(up2, -hh),
+        base.clone().addScaledVector(right, hw).addScaledVector(up2, -hh),
+        base.clone().addScaledVector(right, hw).addScaledVector(up2, hh),
+        base.clone().addScaledVector(right, -hw).addScaledVector(up2, hh)];
+      for (let i = 0; i < 4; i++) {
+        frustumPts.push(apex, corners[i], corners[i], corners[(i + 1) % 4]);
+      }
+      tickPts.push(p, p.clone().addScaledVector(dir, size * 2));
+    });
+    const grp = new THREE.Group();
+    if (frustumPts.length) grp.add(lines(frustumPts, 0xff5555));
+    if (tickPts.length) grp.add(lines(tickPts, 0x55ff55));
+    return grp;
+  }
+  let frustumGroup = frustumGroupFor(cams);
   scene.add(frustumGroup);
+  fullCams = cams;
+  sliceSwap = (clist) => {
+    scene.remove(frustumGroup);
+    frustumGroup = frustumGroupFor(clist);
+    frustumGroup.visible = $('t-frustums').checked;
+    scene.add(frustumGroup);
+  };
 
   // Sparse points.
   let sparsePts = null, densePts = null;

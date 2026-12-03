@@ -53,8 +53,15 @@ pilot proving per-frame dynamic reconstruction (the 3D-video path).
   shared-model + per-slice localization (register all frames once,
   localize each slice's images against it). Note: stills slice by
   upload-arrival time; video frames use media time + manual offsets.
-- Dynamic composite: static background (all frames) + one moving subject
-  (SAM-routed, per-slice) rendered together — the "frame N of the video" demo.
+- [x] Pose track (composite half 1): `pipeline/localize.py` (shared map
+  + per-slice registration, holdout mode) + `/cover/` slice scrub
+  (slider + play over `work/loc/*.json`; static points + time-N
+  frustums). Hero: **26/37 localized (70%) vs 14/37 independent**,
+  incl. **5/9 genuinely held-out frames** — new frames pose from the
+  static map. Pivot validated.
+- [ ] Subject layer (composite half 2): SAM-routed moving subject per
+  slice rendered with the static background. BLOCKED on footage: needs
+  2+ synced phone videos with motion (+ MODEL_API_KEY for SAM).
 - Auto-sync spike: clap/audio-spike alignment to replace manual offsets.
 - Success: a 5-second, 2-view clip renders as moving 3D. If the pilot fails
   its timebox, ship the static product and write up the gap honestly.
